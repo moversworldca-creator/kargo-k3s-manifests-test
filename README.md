@@ -41,3 +41,4 @@ no refreshing token, no credential-provider plugin configured) - only a one-off
 `scripts/migrate.sh` do before applying/running anything. `Always` would make kubelet try to
 pull on every pod start and fail outside of that script.
 # kargo-k3s-manifests-test
+# kargo-k3s-manifests-test
