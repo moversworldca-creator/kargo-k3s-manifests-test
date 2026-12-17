@@ -1,0 +1,9 @@
+# TEST environment overlay. CI (KargoFlow-client, Balance branch) bumps newTag.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+images:
+  - name: ghcr.io/moversworldca-creator/kargoflow-frontend
+    newName: asia-south1-docker.pkg.dev/project-96045fb3-d331-4605-a48/kargoflow/frontend
+    newTag: placeholder

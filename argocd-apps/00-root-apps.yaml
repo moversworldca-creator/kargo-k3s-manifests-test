@@ -1,0 +1,28 @@
+# TEST cluster app-of-apps (this repo is test-only)
+# App-of-apps: this one Application watches this very directory
+# (argocd-apps/) and auto-creates one child Application per file it finds
+# here. Bootstrap once with `kubectl apply -f this-file`, then everything
+# else (including adding new services later) is just adding a file here and
+# pushing - ArgoCD picks it up on its own.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: kargoflow-root
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/moversworldca-creator/kargo-k3s-manifests-test.git
+    targetRevision: main
+    path: argocd-apps
+    directory:
+      exclude: "00-root-apps.yaml"
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

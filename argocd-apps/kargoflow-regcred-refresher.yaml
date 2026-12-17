@@ -1,0 +1,18 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: kargoflow-regcred-refresher
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/moversworldca-creator/kargo-k3s-manifests-test.git
+    targetRevision: main
+    path: apps/kargoflow-regcred-refresher/base
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kargoflow
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

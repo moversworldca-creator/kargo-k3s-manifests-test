@@ -1,0 +1,53 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kargoflow-frontend
+  namespace: kargoflow
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: kargoflow-frontend
+  template:
+    metadata:
+      labels:
+        app: kargoflow-frontend
+    spec:
+      imagePullSecrets:
+        - name: regcred
+      containers:
+        - name: app
+          image: ghcr.io/moversworldca-creator/kargoflow-frontend:placeholder
+          # See the note in kargoflow-backend's deployment.yaml - same reasoning.
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 80
+              name: http
+          volumeMounts:
+            - name: static-data
+              mountPath: /staticfiles
+              readOnly: true
+            - name: media-data
+              mountPath: /media
+              readOnly: true
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 80
+            initialDelaySeconds: 5
+            periodSeconds: 5
+      volumes:
+        - name: static-data
+          persistentVolumeClaim:
+            claimName: kargoflow-static-pvc
+        - name: media-data
+          persistentVolumeClaim:
+            claimName: kargoflow-media-pvc
+

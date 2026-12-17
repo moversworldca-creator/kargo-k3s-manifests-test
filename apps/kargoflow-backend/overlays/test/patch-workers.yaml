@@ -1,0 +1,37 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: kargoflow-communications-worker
+  namespace: kargoflow
+spec:
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          containers:
+            - name: worker
+              env:
+                - name: ALLOWED_HOSTS
+                  value: "test-app.kargoflow.net,test-admin.kargoflow.net,test-api.kargoflow.net"
+                - name: PASSWORD_RESET_URL
+                  value: "https://test-app.kargoflow.net/reset-password"
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: kargoflow-reporting-worker
+  namespace: kargoflow
+spec:
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          containers:
+            - name: worker
+              env:
+                - name: ALLOWED_HOSTS
+                  value: "test-app.kargoflow.net,test-admin.kargoflow.net,test-api.kargoflow.net"
+                - name: PASSWORD_RESET_URL
+                  value: "https://test-app.kargoflow.net/reset-password"
+                - name: KARGOFLOW_PUBLIC_API_URL
+                  value: "https://test-api.kargoflow.net/api"

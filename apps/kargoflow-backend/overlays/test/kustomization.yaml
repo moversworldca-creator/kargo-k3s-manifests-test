@@ -1,0 +1,15 @@
+# TEST environment overlay (runs on its own VM/k3s cluster, namespace kargoflow).
+# Built from the same base as prod; only the public hostnames change here.
+# CI (KargoFlow repo, Balance branch) bumps newTag below on every push.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+  - migrate-hook.yaml
+images:
+  - name: ghcr.io/moversworldca-creator/kargoflow-backend
+    newName: asia-south1-docker.pkg.dev/project-96045fb3-d331-4605-a48/kargoflow/backend
+    newTag: placeholder
+patches:
+  - path: patch-deployment.yaml
+  - path: patch-workers.yaml

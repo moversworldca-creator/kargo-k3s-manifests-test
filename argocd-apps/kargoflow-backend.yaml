@@ -1,0 +1,26 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: kargoflow-backend
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/moversworldca-creator/kargo-k3s-manifests-test.git
+    targetRevision: main
+    path: apps/kargoflow-backend/overlays/test
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kargoflow
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    # TEST: the PreSync migrate hook needs the DB, regcred and a real image tag.
+    # On first install those may not be ready yet, so retry instead of giving up.
+    retry:
+      limit: 10
+      backoff:
+        duration: 30s
+        factor: 2
+        maxDuration: 10m

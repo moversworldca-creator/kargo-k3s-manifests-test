@@ -1,0 +1,51 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: kargoflow-static-pvc
+  namespace: kargoflow
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: kargoflow-media-pvc
+  namespace: kargoflow
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 15Gi
+---
+# Encrypted employee mailbox OAuth credentials. Kept separate from public
+# media so these files can never be exposed through a media-serving path.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: kargoflow-credential-store-pvc
+  namespace: kargoflow
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 1Gi
+
+---
+# Private generated report files shared between the worker and the API.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: kargoflow-report-store-pvc
+  namespace: kargoflow
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 15Gi

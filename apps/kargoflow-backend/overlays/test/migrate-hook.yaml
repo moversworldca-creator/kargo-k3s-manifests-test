@@ -1,0 +1,60 @@
+# TEST ONLY: ArgoCD runs this Job before every sync (PreSync), so each new
+# image gets its migrations applied automatically. Prod keeps the manual
+# scripts/migrate.sh. Mirrors that script: migration-only DB login,
+# --fake-initial, then the runtime SELECT grant on django_migrations.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: kargoflow-migrate
+  namespace: kargoflow
+  annotations:
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 0
+  template:
+    metadata:
+      labels:
+        app: kargoflow-migrate
+    spec:
+      restartPolicy: Never
+      imagePullSecrets:
+        - name: regcred
+      containers:
+        - name: migrate
+          image: ghcr.io/moversworldca-creator/kargoflow-backend:placeholder
+          imagePullPolicy: IfNotPresent
+          command: ["python", "manage.py", "migrate", "--noinput", "--fake-initial"]
+          env:
+            - name: DJANGO_SETTINGS_MODULE
+              value: "kargoflow_project.settings"
+            - name: DJANGO_DEBUG
+              value: "false"
+            - name: ALLOWED_HOSTS
+              value: "test-app.kargoflow.net,test-admin.kargoflow.net,test-api.kargoflow.net"
+            - name: PASSWORD_RESET_URL
+              value: "https://test-app.kargoflow.net/reset-password"
+            - name: KARGOFLOW_DB_MODE
+              value: "migration"
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: kargoflow-db-secrets, key: KARGOFLOW_TENANT_DB_PASSWORD}
+            - name: PLATFORM_DB_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: kargoflow-db-secrets, key: KARGOFLOW_PLATFORM_DB_PASSWORD}
+            - name: DB_HOST
+              value: "kargoflow-db-rw"
+            - name: DB_PORT
+              value: "5432"
+            - name: DB_NAME
+              valueFrom:
+                secretKeyRef: {name: kargoflow-db-secrets, key: KARGOFLOW_DB_NAME}
+            - name: MIGRATION_DB_USER
+              valueFrom:
+                secretKeyRef: {name: kargoflow-db-secrets, key: KARGOFLOW_MIGRATION_DB_USER}
+            - name: MIGRATION_DB_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: kargoflow-db-secrets, key: KARGOFLOW_MIGRATION_DB_PASSWORD}
+            - name: DJANGO_SECRET_KEY
+              valueFrom:
+                secretKeyRef: {name: kargoflow-app-secrets, key: DJANGO_SECRET_KEY}

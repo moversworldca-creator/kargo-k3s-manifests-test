@@ -1,0 +1,190 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kargoflow-backend
+  namespace: kargoflow
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: kargoflow-backend
+  template:
+    metadata:
+      labels:
+        app: kargoflow-backend
+    spec:
+      # The application runs as UID 10001.  Make mounted writable volumes
+      # available to that identity, including the encrypted mailbox store.
+      securityContext:
+        fsGroup: 10001
+        fsGroupChangePolicy: OnRootMismatch
+      imagePullSecrets:
+        - name: regcred
+      containers:
+        - name: app
+          image: ghcr.io/moversworldca-creator/kargoflow-backend:placeholder
+          # Tag is the immutable git SHA (set by CI via the overlay's kustomization.yaml),
+          # never reused, so IfNotPresent is correct and safe. Pulling itself is
+          # authenticated via the 'regcred' secret, refreshed every ~45min by the
+          # CronJob in apps/kargoflow-regcred-refresher (metadata-server token, no
+          # stored key).
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8000
+              name: http
+          env:
+            - name: DJANGO_SETTINGS_MODULE
+              value: "kargoflow_project.settings"
+            - name: DJANGO_DEBUG
+              value: "false"
+            # TEMPORARY (card fields in documents): lets a document collect card numbers and security codes, which are then
+            # stored and printed in PLAIN TEXT. Remove this entry as soon as the encrypted card fields replace it.
+            - name: KARGOFLOW_ALLOW_PLAINTEXT_CARD_FIELDS
+              value: "true"
+            # No IP here on purpose - the VM's public IP is not static and
+            # changes on every stop/start. Reserve a static IP if direct-by-IP
+            # access is ever needed; until then this must stay domain-only.
+            - name: ALLOWED_HOSTS
+              value: "app.kargoflow.net,admin.kargoflow.net,api.kargoflow.net"
+            # Traefik terminates TLS at the edge and forwards plain HTTP
+            # internally. Without this, Django's SECURE_SSL_REDIRECT (on by
+            # default when DJANGO_DEBUG=false) never sees the request as
+            # secure and 301-redirects every request to itself forever.
+            - name: SECURE_PROXY_SSL_HEADER_ENABLED
+              value: "true"
+            - name: DB_HOST
+              value: "kargoflow-db-rw"
+            - name: DB_PORT
+              value: "5432"
+            - name: DB_NAME
+              value: "KargoFlowDB"
+            - name: DB_USER
+              value: "kargoflow_tenant_user"
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: kargoflow-db-secrets
+                  key: KARGOFLOW_TENANT_DB_PASSWORD
+            - name: PLATFORM_DB_USER
+              value: "kargoflow_platform_user"
+            - name: PLATFORM_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: kargoflow-db-secrets
+                  key: KARGOFLOW_PLATFORM_DB_PASSWORD
+            - name: DJANGO_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: kargoflow-app-secrets
+                  key: DJANGO_SECRET_KEY
+            # Shared encryption key for DB-backed provider credentials.
+            - name: KARGOFLOW_SECRET_STORE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: kargoflow-credential-encryption
+                  key: KARGOFLOW_SECRET_STORE_KEY
+            # Employee mailbox OAuth refresh tokens are encrypted with the
+            # key above and stored on this persistent volume.
+            - name: KARGOFLOW_SECRET_STORE_DIR
+              value: "/app/var/secrets"
+            - name: KARGOFLOW_CACHE_URL
+              value: "redis://kargoflow-valkey:6379/1"
+            # Public customer-facing URLs used in issued estimate, document,
+            # invoice, and inventory portal links.
+            - name: KARGOFLOW_PORTAL_BASE_URL
+              value: "https://app.kargoflow.net"
+            - name: KARGOFLOW_PUBLIC_API_URL
+              value: "https://api.kargoflow.net/api"
+            # Google mailbox OAuth credentials are created directly in the
+            # cluster; never commit their values to this repository.
+            - name: GOOGLE_OAUTH_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: kargoflow-google-oauth
+                  key: GOOGLE_OAUTH_CLIENT_ID
+            - name: GOOGLE_OAUTH_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: kargoflow-google-oauth
+                  key: GOOGLE_OAUTH_CLIENT_SECRET
+            - name: KARGOFLOW_MAILBOX_OAUTH_REDIRECT_URI
+              valueFrom:
+                secretKeyRef:
+                  name: kargoflow-google-oauth
+                  key: KARGOFLOW_MAILBOX_OAUTH_REDIRECT_URI
+            # NOTE: the frontend has no /reset-password route yet (not built).
+            # This satisfies the backend's startup validator; reset emails will
+            # link here but 404 until that page exists.
+            - name: PASSWORD_RESET_URL
+              value: "https://app.kargoflow.net/reset-password"
+            # api.kargoflow.net is a single shared API entry point for both
+            # app. and admin. (team decision). CORS has to be explicit here:
+            # a browser request from app.kargoflow.net to api.kargoflow.net
+            # is genuinely cross-origin, even though both share the
+            # registrable domain kargoflow.net. localhost origins stay listed
+            # too - the backend team's own "Enable credentialed localhost API
+            # access" commit lets a local frontend dev server hit this live
+            # backend directly, without running the backend locally too.
+            # localhost:3000 = frontend/ (tenant) dev port, localhost:5174 =
+            # platform-admin/ dev port (its vite.config.js server.port - not
+            # 5173, that's just Vite's generic default and isn't what this
+            # repo's platform-admin app actually uses).
+            - name: CORS_ALLOWED_ORIGINS
+              value: "https://app.kargoflow.net,https://admin.kargoflow.net,http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174,http://localhost:4173,http://127.0.0.1:4173"
+            - name: CORS_ALLOW_CREDENTIALS
+              value: "true"
+            # None (not Strict): required for the localhost dev case above -
+            # localhost and kargoflow.net are genuinely different sites, so
+            # Strict/Lax would silently block the cookie there. None also
+            # works fine for the same-site app./admin./api.kargoflow.net
+            # case, so one setting covers both.
+            - name: CSRF_COOKIE_SAMESITE
+              value: "None"
+            - name: KARGOFLOW_SESSION_COOKIE_SAMESITE
+              value: "None"
+            # CSRF trusted origins: the origins requests are allowed to come
+            # FROM (app./admin./local dev), not the api host itself.
+            - name: CSRF_TRUSTED_ORIGINS
+              value: "https://app.kargoflow.net,https://admin.kargoflow.net,http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174,http://localhost:4173,http://127.0.0.1:4173"
+          readinessProbe:
+            httpGet:
+              path: /api/health/
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /api/health/
+              port: 8000
+            initialDelaySeconds: 20
+            periodSeconds: 15
+          volumeMounts:
+            - name: report-store
+              mountPath: /app/var/files
+            - name: static-data
+              mountPath: /app/staticfiles
+            - name: media-data
+              mountPath: /app/media
+            - name: credential-store
+              mountPath: /app/var/secrets
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "512Mi"
+            limits:
+              cpu: "1200m"
+              memory: "1536Mi"
+      volumes:
+        - name: report-store
+          persistentVolumeClaim:
+            claimName: kargoflow-report-store-pvc
+        - name: static-data
+          persistentVolumeClaim:
+            claimName: kargoflow-static-pvc
+        - name: media-data
+          persistentVolumeClaim:
+            claimName: kargoflow-media-pvc
+        - name: credential-store
+          persistentVolumeClaim:
+            claimName: kargoflow-credential-store-pvc
+
