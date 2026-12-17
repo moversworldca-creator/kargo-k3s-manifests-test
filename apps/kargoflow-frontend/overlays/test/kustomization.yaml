@@ -7,3 +7,19 @@ images:
   - name: ghcr.io/moversworldca-creator/kargoflow-frontend
     newName: asia-south1-docker.pkg.dev/project-96045fb3-d331-4605-a48/kargoflow/frontend
     newTag: 2512cd1ee1f1d38ed1641dc5e4a29f1393d90ff4
+patches:
+  # CSP connect-src in the frontend image reads this (deploy/caddy-frontend.Caddyfile).
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: kargoflow-frontend
+        namespace: kargoflow
+      spec:
+        template:
+          spec:
+            containers:
+              - name: app
+                env:
+                  - name: KARGOFLOW_API_ORIGIN
+                    value: "https://test-api.kargoflow.net"
