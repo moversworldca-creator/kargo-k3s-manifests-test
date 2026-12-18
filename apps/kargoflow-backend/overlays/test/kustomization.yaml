@@ -9,7 +9,7 @@ resources:
 images:
   - name: ghcr.io/moversworldca-creator/kargoflow-backend
     newName: asia-south1-docker.pkg.dev/project-96045fb3-d331-4605-a48/kargoflow/backend
-    newTag: cb2c396c5bb7f6b0ef5cf61c2d24fd5fefaa9f21
+    newTag: 81f25b62dad6fbd6402db19afb1f2ac4a6de48d0
 patches:
   - path: patch-deployment.yaml
   - path: patch-workers.yaml
