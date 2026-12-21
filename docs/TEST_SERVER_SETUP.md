@@ -101,11 +101,24 @@ kubectl get applications -n argocd
 Backend/frontend stay Progressing until CI pushes a real image tag (overlay tags start as `placeholder`).
 
 ## Stage 12 - Registry login (do BEFORE the first migration/sync)
+This server is not a GCE VM, so there is no metadata-server token; the
+regcred-refresher CronJob was removed. Use a read-only service-account key
+(non-expiring, so nothing needs renewing). On a machine with gcloud:
 ```bash
-kubectl -n kargoflow create job --from=cronjob/regcred-refresher manual-refresh-1
-kubectl -n kargoflow wait --for=condition=complete job/manual-refresh-1 --timeout=120s
-kubectl -n kargoflow get secret regcred
+gcloud iam service-accounts create kargoflow-test-pull --project=project-96045fb3-d331-4605-a48
+gcloud artifacts repositories add-iam-policy-binding kargoflow --location=asia-south1 --project=project-96045fb3-d331-4605-a48 \
+  --member="serviceAccount:kargoflow-test-pull@project-96045fb3-d331-4605-a48.iam.gserviceaccount.com" --role=roles/artifactregistry.reader
+gcloud iam service-accounts keys create ~/kargoflow-test-pull.json --iam-account=kargoflow-test-pull@project-96045fb3-d331-4605-a48.iam.gserviceaccount.com
 ```
+Copy the JSON to the server (never commit it), then:
+```bash
+kubectl create namespace kargoflow --dry-run=client -o yaml | kubectl apply -f -
+kubectl -n kargoflow create secret docker-registry regcred \
+  --docker-server=asia-south1-docker.pkg.dev --docker-username=_json_key \
+  --docker-password="$(cat ~/kargoflow-test-pull.json)"
+shred -u ~/kargoflow-test-pull.json
+```
+Rotate: create a new key, recreate the secret, delete the old key.
 
 ## Stage 11 - Migrations
 Automatic: ArgoCD PreSync Job `kargoflow-migrate` runs on every sync of the backend app.

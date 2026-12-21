@@ -20,9 +20,8 @@ kubectl -n argocd wait --for=condition=available deployment/argocd-repo-server -
 echo "--> 3. Bootstrapping the app-of-apps..."
 kubectl apply -f "$REPO_ROOT/argocd-apps/00-root-apps.yaml"
 
-echo "--> 4. Running the regcred refresher once immediately (CronJob only fires every 45min)..."
-kubectl -n kargoflow create job --from=cronjob/regcred-refresher "regcred-refresher-manual-$(date +%s)" 2>&1 || \
-  echo "   (expected to fail until ArgoCD syncs kargoflow-regcred-refresher at least once - retry after that)"
+echo "--> 4. Registry login: create the 'regcred' secret yourself (static service-account key, see docs/TEST_SERVER_SETUP.md Stage 12)."
+kubectl -n kargoflow get secret regcred >/dev/null 2>&1 && echo "   regcred present" || echo "   WARNING: regcred missing - image pulls will fail until you create it"
 
 echo "--> 5. Initial admin password:"
 kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d

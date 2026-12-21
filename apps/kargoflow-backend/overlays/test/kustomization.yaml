@@ -6,6 +6,7 @@ kind: Kustomization
 resources:
   - ../../base
   - migrate-hook.yaml
+  - seed-hook.yaml
 images:
   - name: ghcr.io/moversworldca-creator/kargoflow-backend
     newName: asia-south1-docker.pkg.dev/project-96045fb3-d331-4605-a48/kargoflow/backend

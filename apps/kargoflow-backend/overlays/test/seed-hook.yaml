@@ -1,0 +1,76 @@
+# TEST ONLY: ArgoCD runs this Job after every successful sync (PostSync), so
+# permissions, catalogs, scheduling windows and tariffs are seeded
+# automatically. Demo leads (seed_demo_data) are NOT included. Edit
+# SEED_COMPANY_IDS to add tenants.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: kargoflow-seed
+  namespace: kargoflow
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 0
+  template:
+    metadata:
+      labels:
+        app: kargoflow-seed
+    spec:
+      restartPolicy: Never
+      imagePullSecrets:
+        - name: regcred
+      containers:
+        - name: seed
+          image: ghcr.io/moversworldca-creator/kargoflow-backend:placeholder
+          imagePullPolicy: IfNotPresent
+          command:
+            - sh
+            - -c
+            - |
+              # Test company ids to seed; add more ids to the list as tenants are created.
+              python manage.py seed_tenant_permissions || exit 1
+              for id in $SEED_COMPANY_IDS; do
+                for cmd in seed_core_module seed_sales_catalogs seed_scheduling_windows seed_tariffs; do
+                  echo "==> $cmd --company-id $id"
+                  python manage.py $cmd --company-id $id || echo "WARN: $cmd failed for company $id"
+                done
+                # Notifications seed uses the runtime DB login (as in scripts/seed_all.sh).
+                echo "==> seed_notifications --company-id $id"
+                KARGOFLOW_DB_MODE=runtime python manage.py seed_notifications --company-id $id || echo "WARN: seed_notifications failed for company $id"
+              done
+          env:
+            - name: SEED_COMPANY_IDS
+              value: "1"
+            - name: DJANGO_SETTINGS_MODULE
+              value: "kargoflow_project.settings"
+            - name: DJANGO_DEBUG
+              value: "false"
+            - name: ALLOWED_HOSTS
+              value: "test-app.kargoflow.net,test-admin.kargoflow.net,test-api.kargoflow.net"
+            - name: PASSWORD_RESET_URL
+              value: "https://test-app.kargoflow.net/reset-password"
+            - name: KARGOFLOW_DB_MODE
+              value: "migration"
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: kargoflow-db-secrets, key: KARGOFLOW_TENANT_DB_PASSWORD}
+            - name: PLATFORM_DB_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: kargoflow-db-secrets, key: KARGOFLOW_PLATFORM_DB_PASSWORD}
+            - name: DB_HOST
+              value: "kargoflow-db-rw"
+            - name: DB_PORT
+              value: "5432"
+            - name: DB_NAME
+              valueFrom:
+                secretKeyRef: {name: kargoflow-db-secrets, key: KARGOFLOW_DB_NAME}
+            - name: MIGRATION_DB_USER
+              valueFrom:
+                secretKeyRef: {name: kargoflow-db-secrets, key: KARGOFLOW_MIGRATION_DB_USER}
+            - name: MIGRATION_DB_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: kargoflow-db-secrets, key: KARGOFLOW_MIGRATION_DB_PASSWORD}
+            - name: DJANGO_SECRET_KEY
+              valueFrom:
+                secretKeyRef: {name: kargoflow-app-secrets, key: DJANGO_SECRET_KEY}
