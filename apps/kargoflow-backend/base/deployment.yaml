@@ -52,6 +52,11 @@ spec:
             # secure and 301-redirects every request to itself forever.
             - name: SECURE_PROXY_SSL_HEADER_ENABLED
               value: "true"
+            # One trusted proxy hop: Traefik. Without it the backend sees Traefik's pod address as the
+            # caller, so the customer-portal throttle (60/min per IP) is shared by every visitor and
+            # login throttling and stored IPs are wrong. Raise to 2 if a CDN is put in front of Traefik.
+            - name: KARGOFLOW_NUM_PROXIES
+              value: "1"
             - name: DB_HOST
               value: "kargoflow-db-rw"
             - name: DB_PORT
