@@ -6,7 +6,7 @@ resources:
 images:
   - name: ghcr.io/moversworldca-creator/kargoflow-frontend
     newName: asia-south1-docker.pkg.dev/project-96045fb3-d331-4605-a48/kargoflow/frontend
-    newTag: 59d10e411f4b877c7b694d210e3b21a1aad74ac8
+    newTag: 9d27a2f79bf4548455e32c0f8af24411bf3858ff
 patches:
   # CSP connect-src in the frontend image reads this (deploy/caddy-frontend.Caddyfile).
   - patch: |-
